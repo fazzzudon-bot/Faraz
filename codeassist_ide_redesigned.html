@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeAssist - AI Coding IDE</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0d0d0d;
+            --bg-secondary: #1a1a1a;
+            --bg-tertiary: #242424;
+            --text-primary: #ffffff;
+            --text-secondary: #888888;
+            --text-dim: #666666;
+            --accent: #6366f1;
+            --accent-glow: rgba(99, 102, 241, 0.2);
+            --border: #2a2a2a;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow: hidden;
+        }
+
+        /* Main Grid Layout */
+        .ide-container {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            grid-template-rows: 50px 1fr 180px;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* Top Header */
+        .ide-header {
+            grid-column: 1 / -1;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 1.5rem;
+        }
+
+        .ide-logo {
+            font-size: 1.1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .ide-logo svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        .header-tabs {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .header-tab {
+            padding: 0.5rem 1rem;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 0.875rem;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+
+        .header-tab:hover {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .header-tab.active {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+        }
+
+        .header-btn {
+            padding: 0.4rem 0.9rem;
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            border-radius: 6px;
+            font-size: 0.825rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .header-btn:hover {
+            background: var(--bg-tertiary);
+            border-color: var(--accent);
+        }
+
+        /* Left Sidebar - Activity Panel */
+        .activity-panel {
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .activity-header {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .activity-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.5rem;
+        }
+
+        .activity-item {
+            padding: 0.75rem;
+            margin-bottom: 0.5rem;
+            background: var(--bg-primary);
+            border-radius: 6px;
+            font-size: 0.825rem;
+            color: var(--text-secondary);
+            line-height: 1.4;
+            animation: slideIn 0.3s ease;
+        }
+
+        .activity-item.success {
+            border-left: 2px solid var(--success);
+        }
+
+        .activity-item.processing {
+            border-left: 2px solid var(--accent);
+            color: var(--text-primary);
+        }
+
+        .activity-item .timestamp {
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            margin-top: 0.25rem;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        /* Main Workspace */
+        .main-workspace {
+            background: var(--bg-primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 3rem;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .workspace-empty {
+            text-align: center;
+            max-width: 600px;
+        }
+
+        .workspace-title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            letter-spacing: -0.5px;
+        }
+
+        .workspace-subtitle {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            margin-bottom: 2rem;
+            line-height: 1.6;
+        }
+
+        .capability-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            justify-content: center;
+            margin-bottom: 2rem;
+        }
+
+        .capability-tag {
+            padding: 0.4rem 0.9rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .workspace-content {
+            display: none;
+            width: 100%;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .workspace-content.active {
+            display: block;
+        }
+
+        .code-output-container {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-top: 1rem;
+        }
+
+        .output-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .output-header h3 {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .code-display {
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.25rem;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            color: var(--text-primary);
+        }
+
+        .copy-code-btn {
+            padding: 0.4rem 0.9rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            border-radius: 6px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .copy-code-btn:hover {
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+
+        /* Chat Messages Display */
+        .chat-display {
+            max-height: 500px;
+            overflow-y: auto;
+            margin-bottom: 1rem;
+        }
+
+        .chat-message {
+            margin-bottom: 1.5rem;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .chat-message.user {
+            text-align: right;
+        }
+
+        .message-bubble {
+            display: inline-block;
+            padding: 1rem 1.25rem;
+            border-radius: 12px;
+            max-width: 80%;
+            text-align: left;
+        }
+
+        .chat-message.user .message-bubble {
+            background: var(--accent);
+            color: white;
+        }
+
+        .chat-message.assistant .message-bubble {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Assistant Input Area */
+        .assistant-input-area {
+            grid-column: 1 / -1;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border);
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .assistant-controls {
+            display: flex;
+            gap: 1rem;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .language-selector {
+            min-width: 180px;
+        }
+
+        .language-selector select {
+            width: 100%;
+            padding: 0.875rem 1rem;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+
+        .assistant-input-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 0.75rem 1rem;
+            transition: all 0.2s;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .assistant-input-wrapper:focus-within {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        .assistant-icon {
+            width: 20px;
+            height: 20px;
+            color: var(--text-secondary);
+        }
+
+        .assistant-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            padding: 0.5rem;
+        }
+
+        .assistant-input::placeholder {
+            color: var(--text-dim);
+        }
+
+        .send-btn {
+            padding: 0.6rem 1.5rem;
+            background: var(--accent);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .send-btn:hover {
+            background: #5558e3;
+            transform: translateY(-1px);
+        }
+
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .mode-indicator {
+            text-align: center;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        .mode-badge {
+            padding: 0.25rem 0.6rem;
+            background: var(--bg-tertiary);
+            border-radius: 12px;
+            font-size: 0.75rem;
+            color: var(--accent);
+        }
+
+        /* Loading State */
+        .loading-indicator {
+            display: none;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 1rem;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            margin-bottom: 1rem;
+        }
+
+        .loading-indicator.active {
+            display: flex;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border);
+            border-top: 2px solid var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Auth Overlay */
+        .auth-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg-primary);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .auth-overlay.hidden {
+            display: none;
+        }
+
+        .auth-container {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 3rem;
+            max-width: 420px;
+            width: 90%;
+        }
+
+        .auth-container h2 {
+            font-size: 1.75rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .auth-container p {
+            color: var(--text-secondary);
+            margin-bottom: 2rem;
+            font-size: 0.9rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 0.875rem 1rem;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        .auth-btn {
+            width: 100%;
+            padding: 1rem;
+            background: var(--accent);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .auth-btn:hover {
+            background: #5558e3;
+        }
+
+        .auth-footer {
+            text-align: center;
+            margin-top: 1.5rem;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .auth-footer a {
+            color: var(--accent);
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .ide-container {
+                grid-template-columns: 1fr;
+                grid-template-rows: 50px 1fr 200px;
+            }
+
+            .activity-panel {
+                display: none;
+            }
+
+            .workspace-title {
+                font-size: 1.8rem;
+            }
+
+            .assistant-controls {
+                flex-direction: column;
+            }
+
+            .language-selector {
+                min-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Auth Overlay -->
+<div id="authOverlay" class="auth-overlay">
+    <div class="auth-container">
+        <div id="loginForm">
+            <h2>Welcome Back</h2>
+            <p>Sign in to continue to CodeAssist</p>
+            <form onsubmit="handleAuth(event, 'login')">
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" required placeholder="your@email.com">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" required placeholder="Enter your password">
+                </div>
+                <button type="submit" class="auth-btn">Sign In</button>
+            </form>
+            <div class="auth-footer">
+                Don't have an account? <a onclick="toggleAuthForm()">Create one</a>
+            </div>
+        </div>
+
+        <div id="signupForm" style="display: none;">
+            <h2>Create Account</h2>
+            <p>Get started with CodeAssist</p>
+            <form onsubmit="handleAuth(event, 'signup')">
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" required placeholder="Enter your name">
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" required placeholder="your@email.com">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" required placeholder="Create a strong password">
+                </div>
+                <button type="submit" class="auth-btn">Create Account</button>
+            </form>
+            <div class="auth-footer">
+                Already have an account? <a onclick="toggleAuthForm()">Sign In</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Main IDE Interface -->
+<div class="ide-container">
+    <!-- Header -->
+    <header class="ide-header">
+        <div class="ide-logo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+            </svg>
+            <span>CodeAssist</span>
+        </div>
+
+        <div class="header-tabs">
+            <button class="header-tab active" onclick="switchMode('code')" id="codeTab">Code Generator</button>
+            <button class="header-tab" onclick="switchMode('chat')" id="chatTab">Assistant Chat</button>
+        </div>
+
+        <div class="header-actions">
+            <button class="header-btn" onclick="logout()">Logout</button>
+        </div>
+    </header>
+
+    <!-- Left Sidebar - Activity Panel -->
+    <aside class="activity-panel">
+        <div class="activity-header">Activity Log</div>
+        <div class="activity-list" id="activityList">
+            <div class="activity-item">
+                <div>System initialized</div>
+                <div class="timestamp">Ready to assist</div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-workspace">
+        <!-- Empty State -->
+        <div class="workspace-empty" id="emptyState">
+            <h1 class="workspace-title">The Vibe Coding IDE</h1>
+            <p class="workspace-subtitle">
+                AI-powered code generation and intelligent assistance.<br>
+                Ask the assistant to build or fix code in your preferred language.
+            </p>
+            <div class="capability-tags">
+                <span class="capability-tag">React</span>
+                <span class="capability-tag">Python</span>
+                <span class="capability-tag">JavaScript</span>
+                <span class="capability-tag">TypeScript</span>
+                <span class="capability-tag">Java</span>
+                <span class="capability-tag">C++</span>
+                <span class="capability-tag">with AI</span>
+            </div>
+        </div>
+
+        <!-- Code Output -->
+        <div class="workspace-content" id="codeWorkspace">
+            <div class="loading-indicator" id="codeLoading">
+                <div class="spinner"></div>
+                <span>Generating code...</span>
+            </div>
+            <div class="code-output-container" id="codeOutputContainer" style="display: none;">
+                <div class="output-header">
+                    <h3>Generated Code</h3>
+                    <button class="copy-code-btn" onclick="copyGeneratedCode()">Copy Code</button>
+                </div>
+                <pre class="code-display" id="codeOutput"></pre>
+            </div>
+        </div>
+
+        <!-- Chat Output -->
+        <div class="workspace-content" id="chatWorkspace">
+            <div class="loading-indicator" id="chatLoading">
+                <div class="spinner"></div>
+                <span>Assistant is thinking...</span>
+            </div>
+            <div class="chat-display" id="chatDisplay"></div>
+        </div>
+    </main>
+
+    <!-- Assistant Input Area -->
+    <div class="assistant-input-area">
+        <div class="mode-indicator">
+            <span id="modeText">Ask assistant to generate code</span>
+            <span class="mode-badge" id="modeBadge">Code Mode</span>
+        </div>
+
+        <div class="assistant-controls">
+            <div class="language-selector" id="languageControl">
+                <select id="languageSelect">
+                    <option value="python">Python</option>
+                    <option value="javascript">JavaScript</option>
+                    <option value="typescript">TypeScript</option>
+                    <option value="java">Java</option>
+                    <option value="cpp">C++</option>
+                    <option value="csharp">C#</option>
+                    <option value="go">Go</option>
+                    <option value="rust">Rust</option>
+                </select>
+            </div>
+
+            <div class="assistant-input-wrapper" style="flex: 1;">
+                <svg class="assistant-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
+                    <line x1="9" y1="9" x2="9.01" y2="9"/>
+                    <line x1="15" y1="9" x2="15.01" y2="9"/>
+                </svg>
+                <input 
+                    type="text" 
+                    id="assistantInput" 
+                    class="assistant-input" 
+                    placeholder="Ask Orchids to build or fix code..."
+                    onkeypress="if(event.key==='Enter') sendToAssistant()"
+                >
+                <button class="send-btn" onclick="sendToAssistant()" id="sendBtn">Send</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// API Configuration
+const GLM_API_KEY = 'sk-3XYEeMyORG32IQHNEzEnFBZctZ9mAaAi1u9iP9j647rL2KnG';
+const DEEPSEEK_API_KEY = 'sk-dGY0jt0vKET2dH7Ks2ty0AXQR6Yw220zidk9ePmmCEcmRelN';
+const GLM_API_URL = 'https://open.bigmodel.cn/api/paas/v4/chat/completions';
+const DEEPSEEK_API_URL = 'https://api.deepseek.com/v1/chat/completions';
+
+let currentMode = 'code';
+let chatHistory = [];
+let activityCount = 0;
+
+// Auth Functions
+function handleAuth(event, type) {
+    event.preventDefault();
+    document.getElementById('authOverlay').classList.add('hidden');
+    addActivity(type === 'login' ? 'User signed in successfully' : 'Account created successfully', 'success');
+}
+
+function toggleAuthForm() {
+    const loginForm = document.getElementById('loginForm');
+    const signupForm = document.getElementById('signupForm');
+
+    if (loginForm.style.display === 'none') {
+        loginForm.style.display = 'block';
+        signupForm.style.display = 'none';
+    } else {
+        loginForm.style.display = 'none';
+        signupForm.style.display = 'block';
+    }
+}
+
+function logout() {
+    document.getElementById('authOverlay').classList.remove('hidden');
+    addActivity('User logged out', 'success');
+}
+
+// Mode Switching
+function switchMode(mode) {
+    currentMode = mode;
+
+    // Update tabs
+    document.getElementById('codeTab').classList.toggle('active', mode === 'code');
+    document.getElementById('chatTab').classList.toggle('active', mode === 'chat');
+
+    // Update workspace
+    document.getElementById('codeWorkspace').classList.toggle('active', mode === 'code');
+    document.getElementById('chatWorkspace').classList.toggle('active', mode === 'chat');
+
+    // Update controls
+    document.getElementById('languageControl').style.display = mode === 'code' ? 'block' : 'none';
+
+    // Update mode indicator
+    if (mode === 'code') {
+        document.getElementById('modeText').textContent = 'Ask assistant to generate code';
+        document.getElementById('modeBadge').textContent = 'Code Mode';
+        document.getElementById('assistantInput').placeholder = 'Ask Orchids to build or fix code...';
+    } else {
+        document.getElementById('modeText').textContent = 'Chat with AI assistant';
+        document.getElementById('modeBadge').textContent = 'Chat Mode';
+        document.getElementById('assistantInput').placeholder = 'Ask anything about coding...';
+    }
+
+    // Hide empty state if content exists
+    if (mode === 'code' && document.getElementById('codeOutputContainer').style.display !== 'none') {
+        document.getElementById('emptyState').style.display = 'none';
+    } else if (mode === 'chat' && document.getElementById('chatDisplay').children.length > 0) {
+        document.getElementById('emptyState').style.display = 'none';
+    } else {
+        document.getElementById('emptyState').style.display = 'block';
+    }
+
+    addActivity(`Switched to ${mode === 'code' ? 'Code Generator' : 'Chat Assistant'}`, 'success');
+}
+
+// Activity Log
+function addActivity(message, type = 'processing') {
+    const activityList = document.getElementById('activityList');
+    const activityItem = document.createElement('div');
+    activityItem.className = `activity-item ${type}`;
+
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+    activityItem.innerHTML = `
+        <div>${message}</div>
+        <div class="timestamp">${timeStr}</div>
+    `;
+
+    activityList.insertBefore(activityItem, activityList.firstChild);
+
+    // Keep only last 20 items
+    if (activityList.children.length > 20) {
+        activityList.removeChild(activityList.lastChild);
+    }
+}
+
+// Main Assistant Handler
+async function sendToAssistant() {
+    const input = document.getElementById('assistantInput');
+    const message = input.value.trim();
+
+    if (!message) return;
+
+    input.value = '';
+    document.getElementById('sendBtn').disabled = true;
+
+    if (currentMode === 'code') {
+        await handleCodeGeneration(message);
+    } else {
+        await handleChatMessage(message);
+    }
+
+    document.getElementById('sendBtn').disabled = false;
+}
+
+// Code Generation Handler
+async function handleCodeGeneration(prompt) {
+    const language = document.getElementById('languageSelect').value;
+    const loading = document.getElementById('codeLoading');
+    const outputContainer = document.getElementById('codeOutputContainer');
+    const output = document.getElementById('codeOutput');
+    const emptyState = document.getElementById('emptyState');
+
+    addActivity(`Request: Generate ${language} code`, 'processing');
+    addActivity('Routing to code generation agent...', 'processing');
+
+    loading.classList.add('active');
+    outputContainer.style.display = 'none';
+    emptyState.style.display = 'none';
+
+    try {
+        addActivity('Analyzing requirements...', 'processing');
+
+        const response = await fetch(GLM_API_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${GLM_API_KEY}`
+            },
+            body: JSON.stringify({
+                model: 'glm-4-plus',
+                messages: [{
+                    role: 'user',
+                    content: `Generate ${language} code for: ${prompt}
+
+Provide only the code, minimal comments.`
+                }],
+                temperature: 0.7,
+                max_tokens: 2000
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.choices && data.choices[0]) {
+            let code = data.choices[0].message.content;
+            code = code.replace(/```[\w]*
+/g, '').replace(/```/g, '');
+
+            output.textContent = code;
+            outputContainer.style.display = 'block';
+
+            addActivity('Code generated successfully', 'success');
+            addActivity(`Output: ${code.split('
+').length} lines of ${language}`, 'success');
+        } else {
+            output.textContent = 'Error: Unable to generate code. Please try again.';
+            outputContainer.style.display = 'block';
+            addActivity('Code generation failed', 'error');
+        }
+    } catch (error) {
+        output.textContent = `Error: ${error.message}`;
+        outputContainer.style.display = 'block';
+        addActivity(`Error: ${error.message}`, 'error');
+    } finally {
+        loading.classList.remove('active');
+    }
+}
+
+// Chat Handler
+async function handleChatMessage(message) {
+    const loading = document.getElementById('chatLoading');
+    const chatDisplay = document.getElementById('chatDisplay');
+    const emptyState = document.getElementById('emptyState');
+
+    addActivity('User message received', 'processing');
+    addActivity('Routing to assistant agent...', 'processing');
+
+    // Add user message
+    addChatBubble('user', message);
+    chatHistory.push({ role: 'user', content: message });
+
+    emptyState.style.display = 'none';
+    loading.classList.add('active');
+
+    try {
+        addActivity('Processing with AI assistant...', 'processing');
+
+        const response = await fetch(DEEPSEEK_API_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${DEEPSEEK_API_KEY}`
+            },
+            body: JSON.stringify({
+                model: 'deepseek-chat',
+                messages: [
+                    {
+                        role: 'system',
+                        content: 'You are an expert programming assistant. Provide clear, helpful guidance on coding questions.'
+                    },
+                    ...chatHistory
+                ],
+                temperature: 0.8,
+                max_tokens: 1500
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.choices && data.choices[0]) {
+            const reply = data.choices[0].message.content;
+            chatHistory.push({ role: 'assistant', content: reply });
+            addChatBubble('assistant', reply);
+            addActivity('Assistant response delivered', 'success');
+        } else {
+            addChatBubble('assistant', 'Sorry, I encountered an error. Please try again.');
+            addActivity('Assistant response failed', 'error');
+        }
+    } catch (error) {
+        addChatBubble('assistant', `Error: ${error.message}`);
+        addActivity(`Error: ${error.message}`, 'error');
+    } finally {
+        loading.classList.remove('active');
+    }
+}
+
+function addChatBubble(role, content) {
+    const chatDisplay = document.getElementById('chatDisplay');
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `chat-message ${role}`;
+    messageDiv.innerHTML = `
+        <div class="message-bubble">${content.replace(/
+/g, '<br>')}</div>
+    `;
+    chatDisplay.appendChild(messageDiv);
+    chatDisplay.scrollTop = chatDisplay.scrollHeight;
+}
+
+// Copy Code
+function copyGeneratedCode() {
+    const code = document.getElementById('codeOutput').textContent;
+    navigator.clipboard.writeText(code).then(() => {
+        addActivity('Code copied to clipboard', 'success');
+    });
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', () => {
+    addActivity('Welcome to CodeAssist IDE', 'success');
+});
+</script>
+
+</body>
+</html>
